@@ -114,6 +114,7 @@ if (maek.OS === 'windows') {
 const load_save_png_obj = maek.CPP('load_save_png.cpp');
 
 const game_objs = [
+	maek.CPP('asset_pipeline.cpp'),
 	maek.CPP('PlayMode.cpp'),
 	maek.CPP('PPU466.cpp'),
 	maek.CPP('main.cpp'),

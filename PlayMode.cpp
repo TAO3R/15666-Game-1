@@ -36,17 +36,16 @@ PlayMode::PlayMode() {
 		std::cout << "Reading data from dist..." << std::endl;
 		// std::array< PPU466::Palette, 8 > pt = extract_palette_table(pngAsset, 8);
 		ppu.palette_table = extract_palette_table(pngAsset, 8);
-		print_palette_table(ppu.palette_table);
+		// print_palette_table(ppu.palette_table);
 		std::cout << std::endl;
 
 		// std::array< PPU466::Tile, 16 * 16 > tt = extract_tile_table(pngAsset, 64, 8, pt);
 		ppu.tile_table = extract_tile_table(pngAsset, 64, 8, ppu.palette_table);
-		print_tile_table(ppu.tile_table, 0, 7);
+		// print_tile_table(ppu.tile_table, 0, 7);
 	}
 
 	{	// initialize snake
-		player_at.x = 120; player_at.y = 112;
-		snake_body.push_back(player_at);
+		player_at.x = 120; player_at.y = 112;	// nearly center of the screen
 
 		player_current_speed = player_initial_speed;
 		player_move_cd = player_current_speed;
@@ -161,42 +160,73 @@ void PlayMode::update(float elapsed) {
 		
 		if (player_move_cd < 0)
 		{
-			// head position update
+			float pos_x = player_at.x, pos_y = player_at.y;
+
+			// get new head position update
 			switch (player_dir)
 			{
 				case PlayMode::direction::u:
-					player_at.y = (player_at.y + 8) > 232 ? 0 : player_at.y + 8;
+					pos_y = (player_at.y + 8) > 232 ? 0 : player_at.y + 8;
 					break;
 				case PlayMode::direction::d:
-					player_at.y = player_at.y - 8 < 0 ? 232 : player_at.y - 8;
+					pos_y = player_at.y - 8 < 0 ? 232 : player_at.y - 8;
 					break;
 				case PlayMode::direction::l:
-					player_at.x -= 8;
+					pos_x = player_at.x - 8;
 					break;
 				case PlayMode::direction::r:
-					player_at.x += 8;
+					pos_x = player_at.x + 8;
 					break;
 			}
 
+			bool grown = false;
+
 			// collision detection: food, enemy, snake
-			if (auto it = overlapped_food(uint8_t(player_at.x), uint8_t(player_at.y)); it != foods.end())
+			if (auto it = overlapped_food(uint8_t(pos_x), uint8_t(pos_y)); it != foods.end())
 			{
+				std::cout << "Find food at x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				// eat food
 				foods.erase(it);
-				std::cout << "food count after collision: " << foods.size() << std::endl;
+				// std::cout << "food count after collision: " << foods.size() << std::endl;
 
 				// grow
+				grown = true;
+				if (snake_body.size())	// has a body, pos equal to current tail
+				{
+					snake_body.emplace_back(*(snake_body.end() - 1));
+				}
+				else	// has no body yet, equal to current head
+				{
+					snake_body.emplace_back( player_at );
+				}
 
+				std::cout << "snake body length after grow = " << int(snake_body.size()) << std::endl;
 			}
 			else if (overlapped_enemy(uint8_t(player_at.x), uint8_t(player_at.y))
 				  || overlapped_snake_body(uint8_t(player_at.x), uint8_t(player_at.y)))
 			{
 				// out!
-
+				std::cout << "Find enemy/self at x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
+				std::cout << "mamba out!!!" << std::endl;
 			}
 
-			// body & tail position update
+			// snake (head body tail) position update
+			for (int i = grown ? int(snake_body.size() - 2) : int(snake_body.size() - 1); i > 0; i--)
+			{
+				snake_body[i] = snake_body[i-1];
+			}
+
+			// update the first body node if its already there
+			if (snake_body.size())
+			{
+				if (snake_body.size() != 1 || !grown)
+				{
+					snake_body[0] = player_at;
+				}
+			}
 			
+			player_at.x = pos_x;
+			player_at.y = pos_y;
 
 			// reset move cd
 			player_move_cd = player_current_speed;
@@ -222,7 +252,7 @@ void PlayMode::update(float elapsed) {
 					get_spawn_pos(pos_x, pos_y, food_spawn_pos_x_distr, food_spawn_pos_y_distr);
 				}
 
-				std::cout << "New food: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
+				// std::cout << "New food: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				foods.emplace_back(pos_x, pos_y);
 			}
 	
@@ -248,7 +278,7 @@ void PlayMode::update(float elapsed) {
 					get_spawn_pos(pos_x, pos_y, enemy_spawn_pos_x_distr, enemy_spawn_pos_y_distr);
 				}
 
-				std::cout << "New enemy: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
+				// std::cout << "New enemy: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				enemies.emplace_back(pos_x, pos_y);
 			}
 
@@ -292,12 +322,30 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 	// sprite index
 	uint8_t si = 0;
 
-	// snake sprite:
-	ppu.sprites[si].x = int8_t(player_at.x);
-	ppu.sprites[si].y = int8_t(player_at.y);
-	ppu.sprites[si].index = 0;	// first tile
-	ppu.sprites[si].attributes = 0b00000000;	// in from of the background, first palette
-	si++;
+	{	// snake sprite:
+		ppu.sprites[si].x = int8_t(player_at.x);
+		ppu.sprites[si].y = int8_t(player_at.y);
+		ppu.sprites[si].index = 0;	// first tile
+		ppu.sprites[si].attributes = 0b00000000;	// in front of the background, first palette
+		si++;
+
+		if (snake_body.size())
+		{
+			for (int i = 0; i <= int(snake_body.size() - 2); i++, si++)
+			{
+				ppu.sprites[si].x = int8_t(snake_body[i].x);
+				ppu.sprites[si].y = int8_t(snake_body[i].y);
+				ppu.sprites[si].index = 1;	// second tile
+				ppu.sprites[si].attributes = 0b00000001;	// in front of the background, second palette
+			}
+
+			ppu.sprites[si].x = int8_t(snake_body[snake_body.size() - 1].x);
+			ppu.sprites[si].y = int8_t(snake_body[snake_body.size() - 1].y);
+			ppu.sprites[si].index = 2;	// third tile
+			ppu.sprites[si].attributes = 0b00000010;	// in front of the background, third palette
+			si++;
+		}
+	}
 
 	// print player position
 	// std::cout << "Player at x = " << int(ppu.sprites[0].x) << ", y = " << int(ppu.sprites[0].y) << std::endl;
@@ -316,27 +364,28 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 	// 	if (i % 2) ppu.sprites[i].attributes |= 0x80; //'behind' bit
 	// }
 
-	// foods sprite:
-	for (auto f : foods)
-	{
-		ppu.sprites[si].x = int8_t(f.x);
-		ppu.sprites[si].y = int8_t(f.y);
-		ppu.sprites[si].index = 3;	// 4th tile
-		ppu.sprites[si].attributes = 0b00000011;	// in from of the background, first palette
-		assert(si < 64 && "Reaching sprite number limit.");
-		si++;
-	}
+	{	// foods & enemy sprite:
+		for (auto f : foods)
+		{
+			ppu.sprites[si].x = int8_t(f.x);
+			ppu.sprites[si].y = int8_t(f.y);
+			ppu.sprites[si].index = 3;	// 4th tile
+			ppu.sprites[si].attributes = 0b00000011;	// in from of the background, first palette
+			assert(si < 64 && "Reaching sprite number limit.");
+			si++;
+		}
 
-	// enemy sprite:
-	for (auto e : enemies)
-	{
-		ppu.sprites[si].x = int8_t(e.x);
-		ppu.sprites[si].y = int8_t(e.y);
-		ppu.sprites[si].index = 4;	// 5th tile
-		ppu.sprites[si].attributes = 0b00000100;	// in from of the background, first palette
-		assert(si < 64 && "Reaching sprite number limit.");
-		si++;
+		for (auto e : enemies)
+		{
+			ppu.sprites[si].x = int8_t(e.x);
+			ppu.sprites[si].y = int8_t(e.y);
+			ppu.sprites[si].index = 4;	// 5th tile
+			ppu.sprites[si].attributes = 0b00000100;	// in from of the background, first palette
+			assert(si < 64 && "Reaching sprite number limit.");
+			si++;
+		}
 	}
+	
 	
 	//--- actually draw ---
 	ppu.draw(drawable_size);

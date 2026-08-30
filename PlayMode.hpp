@@ -30,7 +30,7 @@ struct PlayMode : Mode {
 
 	//player position:
 	glm::vec2 player_at = glm::vec2(0.0f);
-	std::vector< glm::vec2 > snake = {};
+	std::vector< glm::vec2 > snake_body = {};	// include body and tail
 	enum direction{
 		u = 0,
 		d = 1,
@@ -61,7 +61,10 @@ struct PlayMode : Mode {
 	std::list < glm::vec2 > enemies = {};
 
 	// spawn helper
-	bool has_overlapped(uint8_t x, uint8_t y);
+	std::list< glm::vec2 >::iterator overlapped_food(uint8_t x, uint8_t y);
+	bool overlapped_enemy(uint8_t x, uint8_t y);
+	bool overlapped_snake_body(uint8_t x, uint8_t y);
+	
 	void get_spawn_pos(uint8_t &x, uint8_t &y, std::uniform_int_distribution< int > &x_distr, std::uniform_int_distribution< int > &y_distri);
 
 	//----- drawing handled by PPU466 -----

@@ -46,7 +46,7 @@ PlayMode::PlayMode() {
 
 	{	// initialize snake
 		player_at.x = 120; player_at.y = 112;
-		snake.push_back(player_at);
+		snake_body.push_back(player_at);
 
 		player_current_speed = player_initial_speed;
 		player_move_cd = player_current_speed;
@@ -100,42 +100,37 @@ bool PlayMode::handle_event(SDL_Event const &evt, glm::uvec2 const &window_size)
 	return false;
 }
 
-bool PlayMode::has_overlapped(uint8_t x, uint8_t y)
+std::list< glm::vec2 >::iterator PlayMode::overlapped_food(uint8_t x, uint8_t y)
 {
-	std::cout << "Running overlap check for x = "  << int(x) << ", y = " << int(y) << std::endl;
+	// std::cout << "Running food overlap check for x = "  << int(x) << ", y = " << int(y) << std::endl;
 
-	// check for foods, enemies, and the snake
-	for (auto f : foods)
+	for (auto it = foods.begin(); it != foods.end(); it++)
 	{
-		if (f.x == x)
-		{
-			if (f.y == y)
-			{
-				return true;
-			}
-		}
+		if ((*it).x == x && (*it).y == y) { return it; }
 	}
+
+	return foods.end();
+}
+
+bool PlayMode::overlapped_enemy(uint8_t x, uint8_t y)
+{
+	// std::cout << "Running enemy overlap check for x = "  << int(x) << ", y = " << int(y) << std::endl;
 
 	for (auto e : enemies)
 	{
-		if (e.x == x)
-		{
-			if (e.y == y)
-			{
-				return true;
-			}
-		}
+		if (e.x == x && e.y == y) { return true; }
 	}
 
-	for (auto s : snake)
+	return false;
+}
+
+bool PlayMode::overlapped_snake_body(uint8_t x, uint8_t y)
+{
+	// std::cout << "Running snake body overlap check for x = "  << int(x) << ", y = " << int(y) << std::endl;
+
+	for (auto s : snake_body)
 	{
-		if (s.x == x)
-		{
-			if (s.y == y)
-			{
-				return true;
-			}
-		}
+		if (s.x == x && s.y == y) { return true; }
 	}
 
 	return false;
@@ -161,11 +156,12 @@ void PlayMode::update(float elapsed) {
 		if (up.downs) player_dir = PlayMode::u;
 	}
 
-	{	// player position update
+	{	// snake position update
 		player_move_cd -= elapsed;
 		
 		if (player_move_cd < 0)
 		{
+			// head position update
 			switch (player_dir)
 			{
 				case PlayMode::direction::u:
@@ -182,9 +178,25 @@ void PlayMode::update(float elapsed) {
 					break;
 			}
 
-			// move the snake
+			// collision detection: food, enemy, snake
+			if (auto it = overlapped_food(uint8_t(player_at.x), uint8_t(player_at.y)); it != foods.end())
+			{
+				// eat food
+				foods.erase(it);
+				std::cout << "food count after collision: " << foods.size() << std::endl;
 
+				// grow
 
+			}
+			else if (overlapped_enemy(uint8_t(player_at.x), uint8_t(player_at.y))
+				  || overlapped_snake_body(uint8_t(player_at.x), uint8_t(player_at.y)))
+			{
+				// out!
+
+			}
+
+			// body & tail position update
+			
 
 			// reset move cd
 			player_move_cd = player_current_speed;
@@ -202,7 +214,10 @@ void PlayMode::update(float elapsed) {
 				get_spawn_pos(pos_x, pos_y, food_spawn_pos_x_distr, food_spawn_pos_y_distr);
 
 				// overlap check
-				while (has_overlapped(pos_x, pos_y))
+				while (overlapped_food(pos_x, pos_y) != foods.end()
+					|| overlapped_enemy(pos_x, pos_y)
+					|| overlapped_snake_body(pos_x, pos_y)
+					|| pos_x == player_at.x && pos_y == player_at.y)
 				{
 					get_spawn_pos(pos_x, pos_y, food_spawn_pos_x_distr, food_spawn_pos_y_distr);
 				}
@@ -225,7 +240,10 @@ void PlayMode::update(float elapsed) {
 				get_spawn_pos(pos_x, pos_y, enemy_spawn_pos_x_distr, enemy_spawn_pos_y_distr);
 
 				// overlap check
-				while (has_overlapped(pos_x, pos_y))
+				while (overlapped_food(pos_x, pos_y) != foods.end()
+					|| overlapped_enemy(pos_x, pos_y)
+					|| overlapped_snake_body(pos_x, pos_y)
+					|| pos_x == player_at.x && pos_y == player_at.y)
 				{
 					get_spawn_pos(pos_x, pos_y, enemy_spawn_pos_x_distr, enemy_spawn_pos_y_distr);
 				}
@@ -274,7 +292,7 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 	// sprite index
 	uint8_t si = 0;
 
-	//player sprite:
+	// snake sprite:
 	ppu.sprites[si].x = int8_t(player_at.x);
 	ppu.sprites[si].y = int8_t(player_at.y);
 	ppu.sprites[si].index = 0;	// first tile
@@ -309,6 +327,7 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 		si++;
 	}
 
+	// enemy sprite:
 	for (auto e : enemies)
 	{
 		ppu.sprites[si].x = int8_t(e.x);

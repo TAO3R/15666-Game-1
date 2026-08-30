@@ -8,11 +8,16 @@
 //for glm::value_ptr() :
 #include <glm/gtc/type_ptr.hpp>
 
-#include <random>
 #include <fstream>
 #include <algorithm>
+#include <iterator>
 
 PlayMode::PlayMode() {
+	// initialize rng
+	std::random_device rd;
+	rng.seed(rd());
+
+	
 	//TODO:
 	// you *must* use an asset pipeline of some sort to generate tiles.
 	// don't hardcode them like this!
@@ -37,6 +42,15 @@ PlayMode::PlayMode() {
 		// std::array< PPU466::Tile, 16 * 16 > tt = extract_tile_table(pngAsset, 64, 8, pt);
 		ppu.tile_table = extract_tile_table(pngAsset, 64, 8, ppu.palette_table);
 		print_tile_table(ppu.tile_table, 0, 7);
+	}
+
+	{	// initialize snake
+		snake.push_front(player_at);
+	}
+
+	{	// initializa spawner cd
+		food_spawn_cd = float(food_spawn_cd_distr(rng));
+		enemy_spawn_cd = float(enemy_spawn_cd_distr(rng));
 	}
 }
 
@@ -84,22 +98,63 @@ bool PlayMode::handle_event(SDL_Event const &evt, glm::uvec2 const &window_size)
 
 void PlayMode::update(float elapsed) {
 
-	//slowly rotates through [0,1):
-	// (will be used to set background color)
-	background_fade += elapsed / 10.0f;
-	background_fade -= std::floor(background_fade);
+	{	// player control
+		// constexpr float PlayerSpeed = 30.0f;
+		if (left.downs) player_at.x -= 8;
+		if (right.downs) player_at.x += 8;
+		if (down.downs) player_at.y = player_at.y - 8 < 0 ? 232 : player_at.y - 8;
+		if (up.downs) player_at.y = (player_at.y + 8) > 232 ? 0 : player_at.y + 8;
+	}
+	
+	{	// spawner update
+		food_spawn_cd -= elapsed;
+		if (food_spawn_cd < 0)
+		{
+			if (foods.size() < max_food_count)
+			{
+				// spawn food
+				uint8_t pos_x = uint8_t(food_spawn_pos_x_distr(rng));
+				uint8_t pos_y =	uint8_t(food_spawn_pos_y_distr(rng));
 
-	// constexpr float PlayerSpeed = 30.0f;
-	if (left.downs) player_at.x -= 8;
-	if (right.downs) player_at.x += 8;
-	if (down.downs) player_at.y = player_at.y - 8 < 0 ? 232 : player_at.y - 8;
-	if (up.downs) player_at.y = (player_at.y + 8) > 232 ? 0 : player_at.y + 8;
+				// grid aligned
+				pos_x = (pos_x >> 3) << 3;
+				pos_y = (pos_y >> 3) << 3;
+				std::cout << "New food: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
+				foods.emplace_back(pos_x, pos_y);
+			}
+	
+			// reset cd
+			food_spawn_cd = float(food_spawn_cd_distr(rng));
+		}
 
-	//reset button press counters:
-	left.downs = 0;
-	right.downs = 0;
-	up.downs = 0;
-	down.downs = 0;
+		enemy_spawn_cd -= elapsed;
+		if (enemy_spawn_cd < 0)
+		{
+			if (enemies.size() < max_enemy_count)
+			{
+				// spawn enemy
+				uint8_t pos_x = uint8_t(enemy_spawn_pos_x_distr(rng));
+				uint8_t pos_y =	uint8_t(enemy_spawn_pos_y_distr(rng));
+
+				// grid aligned
+				pos_x = (pos_x >> 3) << 3;
+				pos_y = (pos_y >> 3) << 3;
+				std::cout << "New enemy: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
+				enemies.emplace_back(pos_x, pos_y);
+			}
+
+			// reset cd
+			enemy_spawn_cd = float(food_spawn_cd_distr(rng));
+		}
+
+	}
+
+	{	//reset button press counters:
+		left.downs = 0;
+		right.downs = 0;
+		up.downs = 0;
+		down.downs = 0;
+	}
 }
 
 void PlayMode::draw(glm::uvec2 const &drawable_size) {
@@ -125,18 +180,18 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 		}
 	}
 
-	//background scroll:
-	// ppu.background_position.x = int32_t(-0.5f * player_at.x);
-	// ppu.background_position.y = int32_t(-0.5f * player_at.y);
+	// sprite index
+	uint8_t si = 0;
 
 	//player sprite:
-	ppu.sprites[0].x = int8_t(player_at.x);
-	ppu.sprites[0].y = int8_t(player_at.y);
-	ppu.sprites[0].index = 0;	// first tile
-	ppu.sprites[0].attributes = 0b00000000;	// in from of the background, first palette
+	ppu.sprites[si].x = int8_t(player_at.x);
+	ppu.sprites[si].y = int8_t(player_at.y);
+	ppu.sprites[si].index = 0;	// first tile
+	ppu.sprites[si].attributes = 0b00000000;	// in from of the background, first palette
+	si++;
 
 	// print player position
-	std::cout << "Player at x = " << int(ppu.sprites[0].x) << ", y = " << int(ppu.sprites[0].y) << std::endl;
+	// std::cout << "Player at x = " << int(ppu.sprites[0].x) << ", y = " << int(ppu.sprites[0].y) << std::endl;
 
 	//some other misc sprites:
 	// for (uint32_t i = 1; i < 63; ++i) {
@@ -152,6 +207,27 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 	// 	if (i % 2) ppu.sprites[i].attributes |= 0x80; //'behind' bit
 	// }
 
+	// foods sprite:
+	for (auto f : foods)
+	{
+		ppu.sprites[si].x = int8_t(f.x);
+		ppu.sprites[si].y = int8_t(f.y);
+		ppu.sprites[si].index = 3;	// 4th tile
+		ppu.sprites[si].attributes = 0b00000011;	// in from of the background, first palette
+		assert(si < 64 && "Reaching sprite number limit.");
+		si++;
+	}
+
+	for (auto e : enemies)
+	{
+		ppu.sprites[si].x = int8_t(e.x);
+		ppu.sprites[si].y = int8_t(e.y);
+		ppu.sprites[si].index = 4;	// 5th tile
+		ppu.sprites[si].attributes = 0b00000100;	// in from of the background, first palette
+		assert(si < 64 && "Reaching sprite number limit.");
+		si++;
+	}
+	
 	//--- actually draw ---
 	ppu.draw(drawable_size);
 }

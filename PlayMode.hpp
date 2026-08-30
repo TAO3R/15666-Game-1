@@ -5,6 +5,8 @@
 
 #include <vector>
 #include <deque>
+#include <list>
+#include <random>
 
 struct PlayMode : Mode {
 	PlayMode();
@@ -17,17 +19,36 @@ struct PlayMode : Mode {
 
 	//----- game state -----
 
+	// rng
+	std::mt19937 rng;
+
 	//input tracking:
 	struct Button {
 		uint8_t downs = 0;
 		uint8_t pressed = 0;
 	} left, right, down, up;
 
-	//some weird background animation:
-	float background_fade = 0.0f;
-
 	//player position:
 	glm::vec2 player_at = glm::vec2(0.0f);
+	std::list< glm::vec2 > snake = {};
+
+	// food
+	uint8_t max_food_count = 32;
+	uint8_t current_food_count = 0;
+	std::uniform_int_distribution< int > food_spawn_cd_distr{3, 6};
+	float food_spawn_cd = 0.0f;
+	std::uniform_int_distribution< int > food_spawn_pos_x_distr{0, 248};
+	std::uniform_int_distribution< int > food_spawn_pos_y_distr{0, 232};
+	std::list< glm::vec2 > foods = {};
+
+	// enemy
+	uint8_t max_enemy_count = 16;
+	uint8_t current_enemy_count	= 0;
+	std::uniform_int_distribution< int > enemy_spawn_cd_distr{12, 16};
+	float enemy_spawn_cd = 0.0f;
+	std::uniform_int_distribution< int > enemy_spawn_pos_x_distr{32, 216};
+	std::uniform_int_distribution< int > enemy_spawn_pos_y_distr{32, 200};
+	std::list < glm::vec2 > enemies = {};
 
 	//----- drawing handled by PPU466 -----
 

@@ -31,6 +31,16 @@ struct PlayMode : Mode {
 	//player position:
 	glm::vec2 player_at = glm::vec2(0.0f);
 	std::vector< glm::vec2 > snake = {};
+	enum direction{
+		u = 0,
+		d = 1,
+		l = 2,
+		r = 3
+	} player_dir = direction::u;
+	float player_initial_speed = 0.5;	// unit is second per grid
+	float player_max_speed = 0.1f;
+	float player_current_speed;
+	float player_move_cd;
 
 	// food
 	uint8_t max_food_count = 32;

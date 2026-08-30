@@ -45,7 +45,11 @@ PlayMode::PlayMode() {
 	}
 
 	{	// initialize snake
+		player_at.x = 120; player_at.y = 112;
 		snake.push_back(player_at);
+
+		player_current_speed = player_initial_speed;
+		player_move_cd = player_current_speed;
 	}
 
 	{	// initializa spawner cd
@@ -151,10 +155,40 @@ void PlayMode::update(float elapsed) {
 
 	{	// player control
 		// constexpr float PlayerSpeed = 30.0f;
-		if (left.downs) player_at.x -= 8;
-		if (right.downs) player_at.x += 8;
-		if (down.downs) player_at.y = player_at.y - 8 < 0 ? 232 : player_at.y - 8;
-		if (up.downs) player_at.y = (player_at.y + 8) > 232 ? 0 : player_at.y + 8;
+		if (left.downs) player_dir = PlayMode::l;
+		if (right.downs) player_dir = PlayMode::r;
+		if (down.downs) player_dir = PlayMode::d;
+		if (up.downs) player_dir = PlayMode::u;
+	}
+
+	{	// player position update
+		player_move_cd -= elapsed;
+		
+		if (player_move_cd < 0)
+		{
+			switch (player_dir)
+			{
+				case PlayMode::direction::u:
+					player_at.y = (player_at.y + 8) > 232 ? 0 : player_at.y + 8;
+					break;
+				case PlayMode::direction::d:
+					player_at.y = player_at.y - 8 < 0 ? 232 : player_at.y - 8;
+					break;
+				case PlayMode::direction::l:
+					player_at.x -= 8;
+					break;
+				case PlayMode::direction::r:
+					player_at.x += 8;
+					break;
+			}
+
+			// move the snake
+
+
+
+			// reset move cd
+			player_move_cd = player_current_speed;
+		}
 	}
 	
 	{	// spawner update

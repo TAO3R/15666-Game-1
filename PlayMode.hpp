@@ -30,7 +30,7 @@ struct PlayMode : Mode {
 
 	//player position:
 	glm::vec2 player_at = glm::vec2(0.0f);
-	std::list< glm::vec2 > snake = {};
+	std::vector< glm::vec2 > snake = {};
 
 	// food
 	uint8_t max_food_count = 32;
@@ -49,6 +49,10 @@ struct PlayMode : Mode {
 	std::uniform_int_distribution< int > enemy_spawn_pos_x_distr{32, 216};
 	std::uniform_int_distribution< int > enemy_spawn_pos_y_distr{32, 200};
 	std::list < glm::vec2 > enemies = {};
+
+	// spawn helper
+	bool has_overlapped(uint8_t x, uint8_t y);
+	void get_spawn_pos(uint8_t &x, uint8_t &y, std::uniform_int_distribution< int > &x_distr, std::uniform_int_distribution< int > &y_distri);
 
 	//----- drawing handled by PPU466 -----
 

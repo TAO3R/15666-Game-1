@@ -45,7 +45,7 @@ PlayMode::PlayMode() {
 	}
 
 	{	// initialize snake
-		snake.push_front(player_at);
+		snake.push_back(player_at);
 	}
 
 	{	// initializa spawner cd
@@ -96,6 +96,57 @@ bool PlayMode::handle_event(SDL_Event const &evt, glm::uvec2 const &window_size)
 	return false;
 }
 
+bool PlayMode::has_overlapped(uint8_t x, uint8_t y)
+{
+	std::cout << "Running overlap check for x = "  << int(x) << ", y = " << int(y) << std::endl;
+
+	// check for foods, enemies, and the snake
+	for (auto f : foods)
+	{
+		if (f.x == x)
+		{
+			if (f.y == y)
+			{
+				return true;
+			}
+		}
+	}
+
+	for (auto e : enemies)
+	{
+		if (e.x == x)
+		{
+			if (e.y == y)
+			{
+				return true;
+			}
+		}
+	}
+
+	for (auto s : snake)
+	{
+		if (s.x == x)
+		{
+			if (s.y == y)
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+void PlayMode::get_spawn_pos(uint8_t &x, uint8_t &y, std::uniform_int_distribution< int > &x_distr, std::uniform_int_distribution< int > &y_distri)
+{
+	x = uint8_t(x_distr(rng));
+	y =	uint8_t(y_distri(rng));
+
+	// grid aligned
+	x = (x >> 3) << 3;
+	y = (y >> 3) << 3;
+}
+
 void PlayMode::update(float elapsed) {
 
 	{	// player control
@@ -113,12 +164,15 @@ void PlayMode::update(float elapsed) {
 			if (foods.size() < max_food_count)
 			{
 				// spawn food
-				uint8_t pos_x = uint8_t(food_spawn_pos_x_distr(rng));
-				uint8_t pos_y =	uint8_t(food_spawn_pos_y_distr(rng));
+				uint8_t pos_x, pos_y;
+				get_spawn_pos(pos_x, pos_y, food_spawn_pos_x_distr, food_spawn_pos_y_distr);
 
-				// grid aligned
-				pos_x = (pos_x >> 3) << 3;
-				pos_y = (pos_y >> 3) << 3;
+				// overlap check
+				while (has_overlapped(pos_x, pos_y))
+				{
+					get_spawn_pos(pos_x, pos_y, food_spawn_pos_x_distr, food_spawn_pos_y_distr);
+				}
+
 				std::cout << "New food: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				foods.emplace_back(pos_x, pos_y);
 			}
@@ -133,12 +187,15 @@ void PlayMode::update(float elapsed) {
 			if (enemies.size() < max_enemy_count)
 			{
 				// spawn enemy
-				uint8_t pos_x = uint8_t(enemy_spawn_pos_x_distr(rng));
-				uint8_t pos_y =	uint8_t(enemy_spawn_pos_y_distr(rng));
+				uint8_t pos_x,  pos_y;
+				get_spawn_pos(pos_x, pos_y, enemy_spawn_pos_x_distr, enemy_spawn_pos_y_distr);
 
-				// grid aligned
-				pos_x = (pos_x >> 3) << 3;
-				pos_y = (pos_y >> 3) << 3;
+				// overlap check
+				while (has_overlapped(pos_x, pos_y))
+				{
+					get_spawn_pos(pos_x, pos_y, enemy_spawn_pos_x_distr, enemy_spawn_pos_y_distr);
+				}
+
 				std::cout << "New enemy: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				enemies.emplace_back(pos_x, pos_y);
 			}

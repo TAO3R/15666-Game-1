@@ -123,13 +123,16 @@ bool PlayMode::overlapped_enemy(uint8_t x, uint8_t y)
 	return false;
 }
 
-bool PlayMode::overlapped_snake_body(uint8_t x, uint8_t y)
+bool PlayMode::overlapped_snake_body(uint8_t x, uint8_t y, bool exclude_tail)
 {
 	// std::cout << "Running snake body overlap check for x = "  << int(x) << ", y = " << int(y) << std::endl;
 
-	for (auto s : snake_body)
+	size_t n = snake_body.size();
+	if (exclude_tail && n > 0) n -= 1;	// on a non-growing move the tail cell is vacated, so moving into it is legal
+
+	for (size_t i = 0; i < n; i++)
 	{
-		if (s.x == x && s.y == y) { return true; }
+		if (snake_body[i].x == x && snake_body[i].y == y) { return true; }
 	}
 
 	return false;
@@ -145,7 +148,41 @@ void PlayMode::get_spawn_pos(uint8_t &x, uint8_t &y, std::uniform_int_distributi
 	y = (y >> 3) << 3;
 }
 
+void PlayMode::reset(float delay)
+{
+	level_active = false;
+	reset_cd = delay;
+}
+
 void PlayMode::update(float elapsed) {
+
+	if (!level_active)
+	{
+		reset_cd -= elapsed;
+		if (reset_cd <= 0.0f)
+		{
+			// reset level state (mirrors constructor initialization)
+			player_at = glm::vec2(120.0f, 112.0f);
+			snake_body.clear();
+			foods.clear();
+			enemies.clear();
+			current_food_count = 0;
+			player_dir = pending_dir = direction::u;
+			player_current_speed = player_initial_speed;
+			player_move_cd = player_current_speed;
+			food_spawn_cd = float(food_spawn_cd_distr(rng));
+			enemy_spawn_cd = float(enemy_spawn_cd_distr(rng));
+
+			level_active = true;
+		}
+
+		//reset button press counters:
+		left.downs = 0;
+		right.downs = 0;
+		up.downs = 0;
+		down.downs = 0;
+		return;
+	}
 
 	{	// player control
 		if (left.downs && pending_dir != PlayMode::r && player_dir != PlayMode::r) pending_dir = PlayMode::l;
@@ -205,14 +242,15 @@ void PlayMode::update(float elapsed) {
 				std::cout << "snake body length after grow = " << int(snake_body.size()) << std::endl;
 
 				// increase speed
-				player_current_speed -= 0.05f;
+				player_current_speed = std::max(player_current_speed - 0.02f, player_max_speed);
 			}
-			else if (overlapped_enemy(uint8_t(player_at.x), uint8_t(player_at.y))
-				  || overlapped_snake_body(uint8_t(player_at.x), uint8_t(player_at.y)))
+			else if (overlapped_enemy(uint8_t(pos_x), uint8_t(pos_y))
+				  || overlapped_snake_body(uint8_t(pos_x), uint8_t(pos_y), true))
 			{
 				// out!
 				std::cout << "Find enemy/self at x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				std::cout << "mamba out!!!" << std::endl;
+				reset(2.0f);
 			}
 
 			// snake (head body tail) position update
@@ -374,8 +412,13 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 			si++;
 		}
 	}
-	
-	
+
+	// hide unused sprites (PPU draws all 64 every frame; y >= 240 is off-screen):
+	for (; si < 64; si++)
+	{
+		ppu.sprites[si].y = 240;
+	}
+
 	//--- actually draw ---
 	ppu.draw(drawable_size);
 }

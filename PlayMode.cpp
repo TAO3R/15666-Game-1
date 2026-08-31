@@ -46,7 +46,7 @@ PlayMode::PlayMode() {
 
 	{	// initialize snake
 		player_at.x = 120; player_at.y = 112;	// nearly center of the screen
-
+		pending_dir = player_dir;
 		player_current_speed = player_initial_speed;
 		player_move_cd = player_current_speed;
 	}
@@ -148,11 +148,10 @@ void PlayMode::get_spawn_pos(uint8_t &x, uint8_t &y, std::uniform_int_distributi
 void PlayMode::update(float elapsed) {
 
 	{	// player control
-		// constexpr float PlayerSpeed = 30.0f;
-		if (left.downs) player_dir = PlayMode::l;
-		if (right.downs) player_dir = PlayMode::r;
-		if (down.downs) player_dir = PlayMode::d;
-		if (up.downs) player_dir = PlayMode::u;
+		if (left.downs && pending_dir != PlayMode::r && player_dir != PlayMode::r) pending_dir = PlayMode::l;
+		if (right.downs && pending_dir != PlayMode::l && player_dir != PlayMode::l) pending_dir = PlayMode::r;
+		if (down.downs && pending_dir != PlayMode::u && player_dir != PlayMode::u) pending_dir = PlayMode::d;
+		if (up.downs && pending_dir != PlayMode::d && player_dir != PlayMode::d) pending_dir = PlayMode::u;
 	}
 
 	{	// snake position update
@@ -160,6 +159,9 @@ void PlayMode::update(float elapsed) {
 		
 		if (player_move_cd < 0)
 		{
+			// update direction
+			player_dir = pending_dir;
+
 			float pos_x = player_at.x, pos_y = player_at.y;
 
 			// get new head position update
@@ -201,6 +203,9 @@ void PlayMode::update(float elapsed) {
 				}
 
 				std::cout << "snake body length after grow = " << int(snake_body.size()) << std::endl;
+
+				// increase speed
+				player_current_speed -= 0.05f;
 			}
 			else if (overlapped_enemy(uint8_t(player_at.x), uint8_t(player_at.y))
 				  || overlapped_snake_body(uint8_t(player_at.x), uint8_t(player_at.y)))
@@ -237,7 +242,7 @@ void PlayMode::update(float elapsed) {
 		food_spawn_cd -= elapsed;
 		if (food_spawn_cd < 0)
 		{
-			if (foods.size() < max_food_count)
+			if (current_food_count < max_food_count)
 			{
 				// spawn food
 				uint8_t pos_x, pos_y;
@@ -254,6 +259,7 @@ void PlayMode::update(float elapsed) {
 
 				// std::cout << "New food: x = " << int(pos_x) << ", y = " << int(pos_y) << std::endl;
 				foods.emplace_back(pos_x, pos_y);
+				current_food_count++;
 			}
 	
 			// reset cd
@@ -346,23 +352,6 @@ void PlayMode::draw(glm::uvec2 const &drawable_size) {
 			si++;
 		}
 	}
-
-	// print player position
-	// std::cout << "Player at x = " << int(ppu.sprites[0].x) << ", y = " << int(ppu.sprites[0].y) << std::endl;
-
-	//some other misc sprites:
-	// for (uint32_t i = 1; i < 63; ++i) {
-	// 	float amt = (i + 2.0f * background_fade) / 62.0f;
-	// 	ppu.sprites[i].x = int8_t(0.5f * float(PPU466::ScreenWidth) + std::cos( 2.0f * M_PI * amt * 5.0f + 0.01f * player_at.x) * 0.4f * float(PPU466::ScreenWidth));
-	// 	ppu.sprites[i].y = int8_t(0.5f * float(PPU466::ScreenHeight) + std::sin( 2.0f * M_PI * amt * 3.0f + 0.01f * player_at.y) * 0.4f * float(PPU466::ScreenWidth));
-
-	// 	ppu.sprites[i].x = int8_t(0.5f * float(PPU466::ScreenWidth) + std::cos( 2.0f * M_PI * amt * 5.0f) * 0.4f * float(PPU466::ScreenWidth));
-	// 	ppu.sprites[i].y = int8_t(0.5f * float(PPU466::ScreenHeight) + std::sin( 2.0f * M_PI * amt * 3.0f) * 0.4f * float(PPU466::ScreenWidth));
-
-	// 	ppu.sprites[i].index = 32;
-	// 	ppu.sprites[i].attributes = 6;
-	// 	if (i % 2) ppu.sprites[i].attributes |= 0x80; //'behind' bit
-	// }
 
 	{	// foods & enemy sprite:
 		for (auto f : foods)

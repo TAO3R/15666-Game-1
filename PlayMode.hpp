@@ -36,14 +36,13 @@ struct PlayMode : Mode {
 		d = 1,
 		l = 2,
 		r = 3
-	} player_dir = direction::u;
+	} player_dir = direction::u, pending_dir;	// avoids multiple inputs within one pos update such that the snake turns 180
 	float player_initial_speed = 0.5;	// unit is second per grid
-	float player_max_speed = 0.1f;
 	float player_current_speed;
 	float player_move_cd;
 
 	// food
-	uint8_t max_food_count = 32;
+	uint8_t max_food_count = 44;
 	uint8_t current_food_count = 0;
 	std::uniform_int_distribution< int > food_spawn_cd_distr{3, 6};
 	float food_spawn_cd = 0.0f;
@@ -53,7 +52,7 @@ struct PlayMode : Mode {
 
 	// enemy
 	uint8_t max_enemy_count = 16;
-	uint8_t current_enemy_count	= 0;
+	// uint8_t current_enemy_count	= 0;
 	std::uniform_int_distribution< int > enemy_spawn_cd_distr{12, 16};
 	float enemy_spawn_cd = 0.0f;
 	std::uniform_int_distribution< int > enemy_spawn_pos_x_distr{32, 216};
